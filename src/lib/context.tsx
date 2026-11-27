@@ -10,6 +10,8 @@ export interface AppCtx {
   setReminders: (u: (r: Reminder[]) => Reminder[]) => void;
   toast: (msg: string) => void;
   weather: ReturnType<typeof useWeather>;
+  photo: string | null;
+  setPhoto: (dataUrl: string | null) => Promise<void>;
 }
 
 export const Ctx = createContext<AppCtx>(null as unknown as AppCtx);

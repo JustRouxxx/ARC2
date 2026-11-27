@@ -1,5 +1,5 @@
 export type BubbleId = 'music' | 'clock' | 'reminders' | 'siri' | 'weather' | 'settings';
-export type Wallpaper = 'aurora' | 'ocean' | 'dusk' | 'nebula' | 'black';
+export type Wallpaper = 'aurora' | 'ocean' | 'dusk' | 'nebula' | 'black' | 'photo';
 
 export interface Settings {
   order: BubbleId[];
@@ -9,6 +9,10 @@ export interface Settings {
   animSpeed: number; // 0 = figé, 1 = normal, 2 = rapide
   waveIntensity: number; // 0.3 .. 1
   glassBlur: number; // px
+  bgBlur: number; // flou du fond (profondeur), px
+  bgDim: number; // assombrissement du fond 0..0.8
+  photoWaves: boolean; // vagues par-dessus la photo
+  lastBackup: string | null;
   haptics: boolean;
   clock24: boolean;
   clockSeconds: boolean;
@@ -47,6 +51,10 @@ export const DEFAULT_SETTINGS: Settings = {
   animSpeed: 1,
   waveIntensity: 0.85,
   glassBlur: 26,
+  bgBlur: 22,
+  bgDim: 0.25,
+  photoWaves: false,
+  lastBackup: null,
   haptics: true,
   clock24: true,
   clockSeconds: true,

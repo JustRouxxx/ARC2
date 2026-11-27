@@ -5,25 +5,33 @@ interface Props {
   wallpaper: Wallpaper;
   speed: number;
   intensity: number;
+  blur: number;
+  dim: number;
+  photo: string | null;
+  photoWaves: boolean;
 }
 
 /**
- * Vagues lumineuses façon fond d'écran macOS.
- * Dessinées sur un canvas basse résolution (≈ 1/4) puis agrandies par le GPU :
- * le rendu est naturellement flou et doux, et très économe pour l'iPhone 12.
+ * Fond d'écran : vagues lumineuses façon macOS, ou photo de la galerie.
+ * Les vagues sont dessinées sur un petit canvas puis adoucies par un flou GPU
+ * (effet de profondeur, « lointain »), ce qui supprime toute pixellisation
+ * tout en restant économe pour l'iPhone 12.
  */
-export function Background({ wallpaper, speed, intensity }: Props) {
+export function Background({ wallpaper, speed, intensity, blur, dim, photo, photoWaves }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const isPhoto = wallpaper === 'photo' && !!photo;
+  const showWaves = wallpaper === 'photo' ? photoWaves || !photo : wallpaper !== 'black';
+  const waveWallpaper: Wallpaper = wallpaper === 'photo' ? 'aurora' : wallpaper;
 
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || !showWaves) return;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
-    const colors = WALLPAPERS.find((w) => w.id === wallpaper)?.colors ?? [];
+    const colors = WALLPAPERS.find((w) => w.id === waveWallpaper)?.colors ?? [];
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const effSpeed = reduce ? 0 : speed;
-    const SCALE = 0.25;
+    const SCALE = 0.33;
     let w = 0;
     let h = 0;
     let raf = 0;
@@ -64,7 +72,7 @@ export function Background({ wallpaper, speed, intensity }: Props) {
         ctx.fillStyle = g;
         ctx.beginPath();
         const steps = 48;
-        const amp = wv.a * h * (portrait ? 0.7 : 1);
+        const amp = wv.a * h * (portrait ? 0.6 : 0.85);
         const top: [number, number][] = [];
         for (let i = 0; i <= steps; i++) {
           const x = (i / steps) * w;
@@ -113,11 +121,30 @@ export function Background({ wallpaper, speed, intensity }: Props) {
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [wallpaper, speed, intensity]);
+  }, [waveWallpaper, showWaves, speed, intensity]);
 
+  // Le canvas est toujours un peu flouté (≥ 10 px) : c'est ce qui le rend doux et lointain.
+  const waveBlur = Math.max(10, blur);
   return (
     <div className="bg" aria-hidden="true">
-      <canvas ref={ref} className="bg-canvas" />
+      {isPhoto && (
+        <div
+          className="bg-photo"
+          style={{
+            backgroundImage: `url(${photo})`,
+            filter: blur > 0 ? `blur(${blur}px)` : undefined,
+            transform: blur > 0 ? `scale(${1 + Math.min(0.25, blur / 160)})` : undefined,
+          }}
+        />
+      )}
+      {showWaves && (
+        <canvas
+          ref={ref}
+          className={'bg-canvas' + (isPhoto ? ' over-photo' : '')}
+          style={{ filter: `blur(${waveBlur}px)`, transform: `scale(${1.08 + waveBlur / 300})` }}
+        />
+      )}
+      <div className="bg-dim" style={{ opacity: dim }} />
       <div className="bg-vignette" />
     </div>
   );

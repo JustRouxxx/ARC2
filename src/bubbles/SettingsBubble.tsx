@@ -1,4 +1,7 @@
+import { useRef, useState } from 'react';
 import { useApp } from '../lib/context';
+import { fileToWallpaper } from '../lib/photoStore';
+import { exportBackup, readBackup } from '../lib/backup';
 import { ACCENTS, BUBBLE_LABEL, DEFAULT_SETTINGS, WALLPAPERS, type BubbleId, type Settings } from '../lib/settings';
 import { haptic } from '../lib/haptics';
 import { IconDown, IconGear, IconUp } from '../components/Icons';
@@ -45,7 +48,61 @@ function Slider({ value, min, max, step, onChange }: { value: number; min: numbe
 }
 
 function Detail() {
-  const { settings: s, setSettings } = useApp();
+  const { settings: s, setSettings, photo, setPhoto, reminders, setReminders, toast } = useApp();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const backupInput = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pickPhoto = () => {
+    haptic();
+    photoInput.current?.click();
+  };
+  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy(true);
+    try {
+      await setPhoto(await fileToWallpaper(f));
+      setSettings((p) => ({ ...p, wallpaper: 'photo' }));
+      toast('Fond d\u2019écran mis à jour');
+    } catch {
+      toast('Impossible de lire cette photo');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const removePhoto = async () => {
+    haptic();
+    await setPhoto(null);
+    setSettings((p) => ({ ...p, wallpaper: p.wallpaper === 'photo' ? 'aurora' : p.wallpaper }));
+  };
+
+  const doExport = async () => {
+    haptic();
+    const r = await exportBackup({ settings: s, reminders, photo });
+    if (r !== 'cancelled') {
+      setSettings((p) => ({ ...p, lastBackup: new Date().toISOString() }));
+      toast('Sauvegarde créée');
+    }
+  };
+  const onImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const b = await readBackup(f);
+      const when = b.date ? new Date(b.date).toLocaleString('fr-FR') : 'date inconnue';
+      if (!confirm(`Restaurer la sauvegarde du ${when} ?\nTes réglages, rappels et fond d'écran actuels seront remplacés.`)) return;
+      await setPhoto(b.photo);
+      setReminders(() => b.reminders);
+      setSettings(() => b.settings);
+      haptic();
+      toast('Sauvegarde restaurée ✓');
+    } catch (err) {
+      toast((err as Error).message || 'Fichier illisible');
+    }
+  };
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings((p) => ({ ...p, [k]: v }));
 
   const move = (id: BubbleId, dir: -1 | 1) => {
@@ -102,6 +159,12 @@ function Detail() {
       <section className="glass-section">
         <h3>Fond d'écran</h3>
         <div className="wallpapers">
+          <button className={'wp' + (s.wallpaper === 'photo' ? ' on' : '')} onClick={() => (photo ? (haptic(), set('wallpaper', 'photo')) : pickPhoto())}>
+            <span className="wp-preview wp-photo" style={photo ? { backgroundImage: `url(${photo})` } : undefined}>
+              {!photo && <span className="wp-plus">+</span>}
+            </span>
+            <span className="small">{busy ? 'Chargement…' : 'Ma photo'}</span>
+          </button>
           {WALLPAPERS.map((w) => (
             <button
               key={w.id}
@@ -120,6 +183,28 @@ function Detail() {
             </button>
           ))}
         </div>
+        <input ref={photoInput} type="file" accept="image/*" hidden onChange={onPhoto} />
+        <div className="wp-actions">
+          <button className="pill" onClick={pickPhoto}>{photo ? 'Changer de photo' : 'Choisir une photo de la galerie'}</button>
+          {photo && <button className="link-btn danger" onClick={removePhoto}>Retirer la photo</button>}
+        </div>
+        <div className="set-row">
+          <span className="grow">Profondeur (flou du fond)</span>
+          <span className="muted small">{s.bgBlur} px</span>
+        </div>
+        <Slider value={s.bgBlur} min={0} max={60} step={1} onChange={(v) => set('bgBlur', v)} />
+        <div className="set-row">
+          <span className="grow">Assombrir le fond</span>
+          <span className="muted small">{Math.round(s.bgDim * 100)} %</span>
+        </div>
+        <Slider value={s.bgDim} min={0} max={0.8} step={0.05} onChange={(v) => set('bgDim', v)} />
+        {s.wallpaper === 'photo' && (
+          <div className="set-row">
+            <span className="grow">Vagues par-dessus la photo</span>
+            <Toggle label="Vagues sur la photo" on={s.photoWaves} onChange={(v) => set('photoWaves', v)} />
+          </div>
+        )}
+        <p className="muted small">La photo reste uniquement sur ton iPhone. Elle est redimensionnée pour rester légère.</p>
       </section>
 
       <section className="glass-section">
@@ -189,12 +274,29 @@ function Detail() {
         ))}
       </section>
 
+      <section className="glass-section">
+        <h3>Sauvegarde</h3>
+        <p className="muted small">
+          Tout est enregistré automatiquement sur cet iPhone à chaque changement. Pour ne rien perdre (changement
+          d'iPhone, app supprimée), crée un fichier de sauvegarde : réglages, rappels et photo de fond. Choisis ensuite
+          « Enregistrer dans Fichiers » (iCloud Drive).
+        </p>
+        <div className="wp-actions">
+          <button className="pill accent" onClick={doExport}>Créer une sauvegarde</button>
+          <button className="pill" onClick={() => { haptic(); backupInput.current?.click(); }}>Restaurer…</button>
+        </div>
+        <input ref={backupInput} type="file" accept=".json,application/json" hidden onChange={onImport} />
+        <p className="muted small">
+          {s.lastBackup ? 'Dernière sauvegarde : ' + new Date(s.lastBackup).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Aucune sauvegarde créée pour l\u2019instant.'}
+        </p>
+      </section>
+
       <button
         className="link-btn danger"
         onClick={() => {
           if (confirm('Réinitialiser tous les réglages ? (les rappels sont conservés)')) {
             haptic();
-            setSettings(() => DEFAULT_SETTINGS);
+            setSettings((p) => ({ ...DEFAULT_SETTINGS, lastBackup: p.lastBackup }));
           }
         }}
       >

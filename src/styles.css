@@ -31,7 +31,11 @@ p { margin: 0; line-height: 1.45; }
 
 /* ---------- Fond ---------- */
 .bg { position: fixed; inset: 0; z-index: 0; background: #000; }
-.bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bg { overflow: hidden; }
+.bg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: transform; }
+.bg-canvas.over-photo { mix-blend-mode: screen; opacity: 0.55; }
+.bg-photo { position: absolute; inset: 0; background-size: cover; background-position: center; will-change: transform; }
+.bg-dim { position: absolute; inset: 0; background: #000; pointer-events: none; transition: opacity 0.3s; }
 .bg-vignette {
   position: absolute; inset: 0;
   background: radial-gradient(120% 90% at 50% 40%, transparent 45%, rgba(0, 0, 0, 0.4) 100%),
@@ -295,6 +299,9 @@ p { margin: 0; line-height: 1.45; }
 .wallpapers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; margin-top: 10px; }
 .wp { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .wp-preview { width: 100%; aspect-ratio: 16 / 10; border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
+.wp-photo { background: rgba(255, 255, 255, 0.08) center / cover; display: grid; place-items: center; }
+.wp-plus { font-size: 26px; font-weight: 300; color: rgba(255, 255, 255, 0.8); }
+.wp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 6px; }
 .wp.on .wp-preview { box-shadow: 0 0 0 2px var(--accent); }
 .slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 9px; margin: 4px 0 12px;
   background: linear-gradient(90deg, var(--accent) var(--p), rgba(255, 255, 255, 0.15) var(--p)); }

@@ -6,6 +6,7 @@ import { BUBBLE_LABEL, DEFAULT_SETTINGS, migrateSettings, type BubbleId, type Se
 import { haptic, setHapticsEnabled } from './lib/haptics';
 import type { Reminder } from './lib/reminders';
 import { useWeather } from './lib/weather';
+import { loadPhoto, savePhoto } from './lib/photoStore';
 import { IconChevron } from './components/Icons';
 import { Music } from './bubbles/Music';
 import { Clock } from './bubbles/Clock';
@@ -135,6 +136,17 @@ export default function App() {
   const [page, setPage] = useState(0);
   const deckRef = useRef<HTMLDivElement>(null);
   const weather = useWeather(settings.weatherConsent);
+  const [photo, setPhotoState] = useState<string | null>(null);
+
+  // Photo de fond (IndexedDB) + demande de stockage persistant : iOS ne l'effacera pas pour libérer de la place
+  useEffect(() => {
+    loadPhoto().then(setPhotoState);
+    navigator.storage?.persist?.().catch(() => {});
+  }, []);
+  const setPhoto = useCallback(async (d: string | null) => {
+    await savePhoto(d);
+    setPhotoState(d);
+  }, []);
 
   const toastTimer = useRef<number>();
   const toast = useCallback((msg: string) => {
@@ -151,8 +163,10 @@ export default function App() {
       setReminders: (u) => setRemindersRaw(u),
       toast,
       weather,
+      photo,
+      setPhoto,
     }),
-    [settings, reminders, toast, weather, setSettingsRaw, setRemindersRaw]
+    [settings, reminders, toast, weather, photo, setPhoto, setSettingsRaw, setRemindersRaw]
   );
 
   // Thème
@@ -221,7 +235,15 @@ export default function App() {
 
   return (
     <Ctx.Provider value={ctx}>
-      <Background wallpaper={settings.wallpaper} speed={settings.animSpeed} intensity={settings.waveIntensity} />
+      <Background
+        wallpaper={settings.wallpaper}
+        speed={settings.animSpeed}
+        intensity={settings.waveIntensity}
+        blur={settings.bgBlur}
+        dim={settings.bgDim}
+        photo={photo}
+        photoWaves={settings.photoWaves}
+      />
       <main className={'dash' + (open ? ' behind' : '')}>
         <div className="brand">ARC</div>
         <div ref={deckRef} className="deck">
