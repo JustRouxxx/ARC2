@@ -6,7 +6,7 @@ import { BUBBLE_LABEL, DEFAULT_SETTINGS, migrateSettings, type BubbleId, type Se
 import { haptic, setHapticsEnabled } from './lib/haptics';
 import type { Reminder } from './lib/reminders';
 import { useWeather } from './lib/weather';
-import { loadPhoto, savePhoto } from './lib/photoStore';
+import { loadPhoto, loadVideo, savePhoto, saveVideo } from './lib/photoStore';
 import { IconChevron } from './components/Icons';
 import { Music } from './bubbles/Music';
 import { Clock } from './bubbles/Clock';
@@ -139,10 +139,44 @@ export default function App() {
   const [photo, setPhotoState] = useState<string | null>(null);
 
   // Photo de fond (IndexedDB) + demande de stockage persistant : iOS ne l'effacera pas pour libérer de la place
+  const [video, setVideoUrl] = useState<string | null>(null);
   useEffect(() => {
     loadPhoto().then(setPhotoState);
+    loadVideo().then((b) => b && setVideoUrl(URL.createObjectURL(b)));
     navigator.storage?.persist?.().catch(() => {});
   }, []);
+  const setVideo = useCallback(async (blob: Blob | null) => {
+    await saveVideo(blob);
+    setVideoUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return blob ? URL.createObjectURL(blob) : null;
+    });
+  }, []);
+
+  // Mode « fond seul » : appui long sur une zone vide → l'interface s'efface ; un toucher la fait revenir.
+  const [immersive, setImmersive] = useState(false);
+  const press = useRef<{ t: number; x: number; y: number } | null>(null);
+  const cancelPress = () => {
+    if (press.current) clearTimeout(press.current.t);
+    press.current = null;
+  };
+  const onDashDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('.card, button, a, input')) return;
+    cancelPress();
+    press.current = {
+      x: e.clientX,
+      y: e.clientY,
+      t: window.setTimeout(() => {
+        press.current = null;
+        haptic();
+        setImmersive(true);
+      }, 550),
+    };
+  };
+  const onDashMove = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancelPress();
+  };
   const setPhoto = useCallback(async (d: string | null) => {
     await savePhoto(d);
     setPhotoState(d);
@@ -165,8 +199,10 @@ export default function App() {
       weather,
       photo,
       setPhoto,
+      video,
+      setVideo,
     }),
-    [settings, reminders, toast, weather, photo, setPhoto, setSettingsRaw, setRemindersRaw]
+    [settings, reminders, toast, weather, photo, setPhoto, video, setVideo, setSettingsRaw, setRemindersRaw]
   );
 
   // Thème
@@ -242,9 +278,17 @@ export default function App() {
         blur={settings.bgBlur}
         dim={settings.bgDim}
         photo={photo}
+        video={video}
         photoWaves={settings.photoWaves}
       />
-      <main className={'dash' + (open ? ' behind' : '')}>
+      <main
+        className={'dash' + (immersive ? ' immersive' : '')}
+        onPointerDown={onDashDown}
+        onPointerMove={onDashMove}
+        onPointerUp={cancelPress}
+        onPointerCancel={cancelPress}
+        onContextMenu={(e) => e.preventDefault()}
+      >
         <div className="brand">ARC</div>
         <div ref={deckRef} className="deck">
           {visible.map((id) => (
@@ -258,6 +302,18 @@ export default function App() {
           ))}
         </nav>
       </main>
+      <div className={'scrim' + (open ? ' on' : '')} aria-hidden="true" />
+      {immersive && (
+        <div
+          className="immersive-catch"
+          aria-label="Revenir au tableau de bord"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            haptic();
+            setImmersive(false);
+          }}
+        />
+      )}
       {open && <DetailView key={open.id} id={open.id} from={open.rect} onClose={() => setOpen(null)} />}
       <div className={'toast glass' + (toastMsg ? ' show' : '')} role="status">{toastMsg}</div>
     </Ctx.Provider>

@@ -48,7 +48,8 @@ function Slider({ value, min, max, step, onChange }: { value: number; min: numbe
 }
 
 function Detail() {
-  const { settings: s, setSettings, photo, setPhoto, reminders, setReminders, toast } = useApp();
+  const { settings: s, setSettings, photo, setPhoto, video, setVideo, reminders, setReminders, toast } = useApp();
+  const videoInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const backupInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +72,34 @@ function Detail() {
     } finally {
       setBusy(false);
     }
+  };
+  const pickVideo = () => {
+    haptic();
+    videoInput.current?.click();
+  };
+  const onVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 400 * 1024 * 1024) {
+      toast('Vidéo trop lourde (max. 400 Mo) : choisis-en une plus courte');
+      return;
+    }
+    setBusy(true);
+    try {
+      await setVideo(f);
+      setSettings((p) => ({ ...p, wallpaper: 'video' }));
+      toast(f.size > 80 * 1024 * 1024 ? 'Vidéo enregistrée (lourde : une vidéo courte sera plus fluide)' : 'Fond vidéo activé');
+    } catch {
+      toast("Impossible d'enregistrer cette vidéo (espace insuffisant ?)");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const removeVideo = async () => {
+    haptic();
+    await setVideo(null);
+    setSettings((p) => ({ ...p, wallpaper: p.wallpaper === 'video' ? 'aurora' : p.wallpaper }));
   };
   const removePhoto = async () => {
     haptic();
@@ -96,7 +125,7 @@ function Detail() {
       if (!confirm(`Restaurer la sauvegarde du ${when} ?\nTes réglages, rappels et fond d'écran actuels seront remplacés.`)) return;
       await setPhoto(b.photo);
       setReminders(() => b.reminders);
-      setSettings(() => b.settings);
+      setSettings(() => (b.settings.wallpaper === 'video' && !video ? { ...b.settings, wallpaper: 'aurora' } : b.settings));
       haptic();
       toast('Sauvegarde restaurée ✓');
     } catch (err) {
@@ -165,6 +194,12 @@ function Detail() {
             </span>
             <span className="small">{busy ? 'Chargement…' : 'Ma photo'}</span>
           </button>
+          <button className={'wp' + (s.wallpaper === 'video' ? ' on' : '')} onClick={() => (video ? (haptic(), set('wallpaper', 'video')) : pickVideo())}>
+            <span className="wp-preview wp-photo">
+              {video ? <video src={video} muted playsInline preload="metadata" className="wp-video" /> : <span className="wp-plus">▶︎</span>}
+            </span>
+            <span className="small">Ma vidéo</span>
+          </button>
           {WALLPAPERS.map((w) => (
             <button
               key={w.id}
@@ -184,9 +219,12 @@ function Detail() {
           ))}
         </div>
         <input ref={photoInput} type="file" accept="image/*" hidden onChange={onPhoto} />
+        <input ref={videoInput} type="file" accept="video/*" hidden onChange={onVideo} />
         <div className="wp-actions">
-          <button className="pill" onClick={pickPhoto}>{photo ? 'Changer de photo' : 'Choisir une photo de la galerie'}</button>
+          <button className="pill" onClick={pickPhoto}>{photo ? 'Changer de photo' : 'Choisir une photo'}</button>
+          <button className="pill" onClick={pickVideo}>{video ? 'Changer de vidéo' : 'Choisir une vidéo'}</button>
           {photo && <button className="link-btn danger" onClick={removePhoto}>Retirer la photo</button>}
+          {video && <button className="link-btn danger" onClick={removeVideo}>Retirer la vidéo</button>}
         </div>
         <div className="set-row">
           <span className="grow">Profondeur (flou du fond)</span>
@@ -198,13 +236,13 @@ function Detail() {
           <span className="muted small">{Math.round(s.bgDim * 100)} %</span>
         </div>
         <Slider value={s.bgDim} min={0} max={0.8} step={0.05} onChange={(v) => set('bgDim', v)} />
-        {s.wallpaper === 'photo' && (
+        {(s.wallpaper === 'photo' || s.wallpaper === 'video') && (
           <div className="set-row">
-            <span className="grow">Vagues par-dessus la photo</span>
+            <span className="grow">Vagues par-dessus {s.wallpaper === 'video' ? 'la vidéo' : 'la photo'}</span>
             <Toggle label="Vagues sur la photo" on={s.photoWaves} onChange={(v) => set('photoWaves', v)} />
           </div>
         )}
-        <p className="muted small">La photo reste uniquement sur ton iPhone. Elle est redimensionnée pour rester légère.</p>
+        <p className="muted small">Photo et vidéo restent uniquement sur ton iPhone. La vidéo tourne en boucle, sans son, avec un fondu invisible à la jonction. Astuce : <b>maintiens le doigt sur une zone vide</b> du tableau de bord pour n'afficher que le fond ; touche l'écran pour revenir.</p>
       </section>
 
       <section className="glass-section">
@@ -278,7 +316,7 @@ function Detail() {
         <h3>Sauvegarde</h3>
         <p className="muted small">
           Tout est enregistré automatiquement sur cet iPhone à chaque changement. Pour ne rien perdre (changement
-          d'iPhone, app supprimée), crée un fichier de sauvegarde : réglages, rappels et photo de fond. Choisis ensuite
+          d'iPhone, app supprimée), crée un fichier de sauvegarde : réglages, rappels et photo de fond (la vidéo n'est pas incluse car trop lourde : garde-la dans ta galerie). Choisis ensuite
           « Enregistrer dans Fichiers » (iCloud Drive).
         </p>
         <div className="wp-actions">

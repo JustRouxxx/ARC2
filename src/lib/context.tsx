@@ -12,6 +12,8 @@ export interface AppCtx {
   weather: ReturnType<typeof useWeather>;
   photo: string | null;
   setPhoto: (dataUrl: string | null) => Promise<void>;
+  video: string | null;
+  setVideo: (file: Blob | null) => Promise<void>;
 }
 
 export const Ctx = createContext<AppCtx>(null as unknown as AppCtx);

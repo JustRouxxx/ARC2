@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { WALLPAPERS, type Wallpaper } from '../lib/settings';
+import { LoopVideo } from './LoopVideo';
 
 interface Props {
   wallpaper: Wallpaper;
@@ -8,6 +9,7 @@ interface Props {
   blur: number;
   dim: number;
   photo: string | null;
+  video: string | null;
   photoWaves: boolean;
 }
 
@@ -17,11 +19,14 @@ interface Props {
  * (effet de profondeur, « lointain »), ce qui supprime toute pixellisation
  * tout en restant économe pour l'iPhone 12.
  */
-export function Background({ wallpaper, speed, intensity, blur, dim, photo, photoWaves }: Props) {
+export function Background({ wallpaper, speed, intensity, blur, dim, photo, video, photoWaves }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const isPhoto = wallpaper === 'photo' && !!photo;
-  const showWaves = wallpaper === 'photo' ? photoWaves || !photo : wallpaper !== 'black';
-  const waveWallpaper: Wallpaper = wallpaper === 'photo' ? 'aurora' : wallpaper;
+  const isVideo = wallpaper === 'video' && !!video;
+  const custom = wallpaper === 'photo' || wallpaper === 'video';
+  const hasMedia = isPhoto || isVideo;
+  const showWaves = custom ? photoWaves || !hasMedia : wallpaper !== 'black';
+  const waveWallpaper: Wallpaper = custom ? 'aurora' : wallpaper;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -137,10 +142,19 @@ export function Background({ wallpaper, speed, intensity, blur, dim, photo, phot
           }}
         />
       )}
+      {isVideo && (
+        <LoopVideo
+          src={video!}
+          style={{
+            filter: blur > 0 ? `blur(${blur}px)` : undefined,
+            transform: blur > 0 ? `scale(${1 + Math.min(0.25, blur / 160)})` : undefined,
+          }}
+        />
+      )}
       {showWaves && (
         <canvas
           ref={ref}
-          className={'bg-canvas' + (isPhoto ? ' over-photo' : '')}
+          className={'bg-canvas' + (hasMedia ? ' over-photo' : '')}
           style={{ filter: `blur(${waveBlur}px)`, transform: `scale(${1.08 + waveBlur / 300})` }}
         />
       )}

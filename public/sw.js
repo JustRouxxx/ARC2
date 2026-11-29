@@ -1,6 +1,6 @@
 // ARC service worker : met l'application en cache pour un lancement instantané et hors ligne.
 // Ne met en cache QUE les fichiers de l'app (même origine). Aucune donnée externe n'est stockée ici.
-const CACHE = 'arc-v2';
+const CACHE = 'arc-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])));

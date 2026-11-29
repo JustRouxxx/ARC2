@@ -64,3 +64,20 @@ export async function fileToWallpaper(file: File): Promise<string> {
     URL.revokeObjectURL(url);
   }
 }
+
+/* ---------- Vidéo de fond (Blob dans IndexedDB) ---------- */
+const VKEY = 'wallpaper-video';
+
+export async function loadVideo(): Promise<Blob | null> {
+  try {
+    const v = await tx<Blob | undefined>('readonly', (s) => s.get(VKEY));
+    return v instanceof Blob ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveVideo(blob: Blob | null) {
+  if (blob) await tx('readwrite', (s) => s.put(blob, VKEY));
+  else await tx('readwrite', (s) => s.delete(VKEY)).catch(() => {});
+}

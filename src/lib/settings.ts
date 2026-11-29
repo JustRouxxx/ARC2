@@ -1,5 +1,5 @@
 export type BubbleId = 'music' | 'clock' | 'reminders' | 'siri' | 'weather' | 'settings';
-export type Wallpaper = 'aurora' | 'ocean' | 'dusk' | 'nebula' | 'black' | 'photo';
+export type Wallpaper = 'aurora' | 'ocean' | 'dusk' | 'nebula' | 'black' | 'photo' | 'video';
 
 export interface Settings {
   order: BubbleId[];
